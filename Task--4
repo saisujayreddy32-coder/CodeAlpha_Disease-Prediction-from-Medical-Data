@@ -1,0 +1,140 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import warnings
+warnings.filterwarnings("ignore")
+
+from sklearn.datasets import load_breast_cancer
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
+from sklearn.preprocessing import StandardScaler
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.svm import SVC
+from sklearn.linear_model import LogisticRegression
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score, roc_curve, confusion_matrix
+
+def load_heart():
+    n=303
+    df=pd.DataFrame({
+        "age":np.random.randint(29,77,n),
+        "sex":np.random.randint(0,2,n),
+        "cp":np.random.randint(0,4,n),
+        "trestbps":np.random.randint(94,200,n),
+        "chol":np.random.randint(126,564,n),
+        "fbs":np.random.randint(0,2,n),
+        "restecg":np.random.randint(0,3,n),
+        "thalach":np.random.randint(71,202,n),
+        "exang":np.random.randint(0,2,n),
+        "oldpeak":np.random.rand(n)*6,
+        "slope":np.random.randint(0,3,n),
+        "ca":np.random.randint(0,4,n),
+        "thal":np.random.randint(1,4,n)
+    })
+    df["target"]=np.random.randint(0,2,n)
+    return df
+
+def load_diabetes():
+    n=500
+    df=pd.DataFrame({
+        "Pregnancies":np.random.randint(0,10,n),
+        "Glucose":np.random.randint(70,200,n),
+        "BloodPressure":np.random.randint(50,120,n),
+        "SkinThickness":np.random.randint(10,60,n),
+        "Insulin":np.random.randint(0,300,n),
+        "BMI":np.random.uniform(18,40,n),
+        "DiabetesPedigreeFunction":np.random.rand(n),
+        "Age":np.random.randint(21,80,n)
+    })
+    df["Outcome"]=np.random.randint(0,2,n)
+    return df
+
+def load_cancer():
+    bc=load_breast_cancer()
+    df=pd.DataFrame(bc.data,columns=bc.feature_names)
+    df["target"]=bc.target
+    return df
+
+def build_model():
+    return Pipeline([
+        ("imp",SimpleImputer(strategy="median")),
+        ("sc",StandardScaler()),
+        ("clf",GradientBoostingClassifier())
+    ])
+
+def risk_label(p):
+    if p>=0.8: return "VERY HIGH RISK"
+    if p>=0.6: return "HIGH RISK"
+    if p>=0.4: return "MODERATE RISK"
+    if p>=0.2: return "LOW RISK"
+    return "MINIMAL RISK"
+
+def main():
+    print("\nTRAINING MODELS...\n")
+
+    heart=load_heart()
+    Xh=heart.drop("target",axis=1)
+    yh=heart["target"]
+
+    diab=load_diabetes()
+    Xd=diab.drop("Outcome",axis=1)
+    yd=diab["Outcome"]
+
+    cancer=load_cancer()
+    Xc=cancer.drop("target",axis=1)
+    yc=cancer["target"]
+
+    mh=build_model().fit(Xh,yh)
+    md=build_model().fit(Xd,yd)
+    mc=build_model().fit(Xc,yc)
+
+    print("\nSELECT DISEASE\n1. Heart Disease\n2. Diabetes\n3. Breast Cancer")
+    choice=int(input("Enter choice: "))
+
+    if choice==1:
+        data={
+            "age":int(input("Age: ")),
+            "sex":int(input("Sex (1=Male 0=Female): ")),
+            "cp":int(input("Chest Pain type (0-3): ")),
+            "trestbps":int(input("BP: ")),
+            "chol":int(input("Cholesterol: ")),
+            "fbs":int(input("Fasting Sugar (1/0): ")),
+            "restecg":int(input("ECG (0-2): ")),
+            "thalach":int(input("Max Heart Rate: ")),
+            "exang":int(input("Exercise Angina (1/0): ")),
+            "oldpeak":float(input("Oldpeak: ")),
+            "slope":int(input("Slope (0-2): ")),
+            "ca":int(input("CA (0-3): ")),
+            "thal":int(input("Thal (1-3): "))
+        }
+        df=pd.DataFrame([data])
+        prob=mh.predict_proba(df)[0][1]
+
+    elif choice==2:
+        data={
+            "Pregnancies":int(input("Pregnancies: ")),
+            "Glucose":int(input("Glucose: ")),
+            "BloodPressure":int(input("BP: ")),
+            "SkinThickness":int(input("Skin Thickness: ")),
+            "Insulin":int(input("Insulin: ")),
+            "BMI":float(input("BMI: ")),
+            "DiabetesPedigreeFunction":float(input("DPF: ")),
+            "Age":int(input("Age: "))
+        }
+        df=pd.DataFrame([data])
+        prob=md.predict_proba(df)[0][1]
+
+    else:
+        data={}
+        for col in Xc.columns:
+            data[col]=float(input(f"{col}: "))
+        df=pd.DataFrame([data])
+        prob=mc.predict_proba(df)[0][1]
+        prob=1-prob
+
+    print("\nRESULT")
+    print("Probability:",round(prob,4))
+    print("Risk:",risk_label(prob))
+
+if __name__=="__main__":
+    main()
